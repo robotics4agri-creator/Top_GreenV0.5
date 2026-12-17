@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aquaponic system – 3D design</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --bg:#0e1519;
+  --ink:#e6eef1;
+  --muted:#9fb1ba;
+  --pill:rgba(16,26,31,.9);
+  --line:rgba(255,255,255,.16);
+  --on:#2a6f6a;
+  --accent:#f2c14e;
+  --focus:#7fe3ff;
+  box-sizing:border-box;
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden}
+#stage{position:absolute;inset:0}
+canvas{display:block;touch-action:none}
+
+#title{
+  position:absolute;left:14px;top:calc(12px + env(safe-area-inset-top,0px));
+  font-size:17px;font-weight:600;letter-spacing:.2px;pointer-events:none;
+  text-shadow:0 2px 10px rgba(0,0,0,.85);z-index:4;
+}
+#title small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:2px}
+:root.light{--bg:#ffffff}
+:root.light #title{color:#16222a;text-shadow:0 1px 8px rgba(255,255,255,.95)}
+:root.light #title small{color:#4f626d}
+
+#bar{
+  position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:0 8px;z-index:10;
+}
+.grp{
+  display:flex;gap:3px;background:var(--pill);border:1px solid var(--line);
+  border-radius:10px;padding:4px;backdrop-filter:blur(8px);
+}
+button{
+  font:inherit;font-size:12.5px;color:var(--ink);background:transparent;border:0;
+  border-radius:7px;padding:6px 10px;cursor:pointer;transition:background .15s,color .15s;
+}
+button:hover{background:rgba(255,255,255,.11)}
+button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+button.on{background:var(--on);color:#fff}
+
+.badge{
+  position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;
+  background:var(--accent);color:#16191b;font-size:11.5px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  border:0;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.65),0 0 0 2px rgba(14,21,25,.85);
+  transition:transform .15s,background .15s,opacity .2s;z-index:5;
+}
+.badge:hover,.badge.active{background:var(--focus);transform:scale(1.2);z-index:8}
+
+/* Parts Legend Drawer */
+#legend{
+  position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));
+  width:310px;max-height:calc(100% - 92px);overflow:auto;
+  background:var(--pill);border:1px solid var(--line);border-radius:12px;
+  padding:8px;font-size:12.5px;line-height:1.45;backdrop-filter:blur(10px);z-index:9;
+}
+#legend[hidden]{display:none}
+.leg-head{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:4px 6px 8px;border-bottom:1px solid var(--line);margin-bottom:6px;
+  font-weight:600;font-size:13px;
+}
+.leg-head button{padding:3px 8px;font-size:11.5px;background:rgba(255,255,255,.08)}
+.leg-item{
+  display:flex;gap:9px;padding:6px 7px;border-radius:8px;cursor:pointer;
+  transition:background .15s;align-items:flex-start;
+}
+.leg-item:hover{background:rgba(255,255,255,.08)}
+.leg-item.active{background:rgba(127,227,255,.16);outline:1px solid rgba(127,227,255,.45)}
+.leg-item b{
+  flex:0 0 20px;height:20px;border-radius:50%;background:var(--accent);color:#16191b;
+  text-align:center;line-height:20px;font-size:11px;margin-top:1px;
+}
+.leg-item.active b{background:var(--focus)}
+
+/* ESP32 Controller Interactive Panel */
+#ctrlPanel{
+  position:absolute;left:14px;top:calc(62px + env(safe-area-inset-top,0px));
+  width:320px;max-height:calc(100% - 142px);overflow:auto;
+  background:var(--pill);border:1px solid var(--line);border-radius:12px;
+  padding:11px 12px;font-size:12.5px;backdrop-filter:blur(12px);z-index:9;
+  box-shadow:0 10px 28px rgba(0,0,0,.45);
+}
+#ctrlPanel[hidden]{display:none}
+.ctrl-head{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:9px;
+}
+.ctrl-title{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:6px}
+.pill-stat{
+  font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;
+  background:rgba(46,229,141,.18);color:#2ee58d;border:1px solid rgba(46,229,141,.4);
+  letter-spacing:.3px;
+}
+.pill-stat.off{
+  background:rgba(255,123,123,.16);color:#ff8a8a;border-color:rgba(255,123,123,.38);
+}
+.ctrl-close{padding:2px 7px;font-size:13px;background:rgba(255,255,255,.08);line-height:1.3}
+
+.ctrl-sec{
+  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);
+  border-radius:9px;padding:8px 9px;margin-bottom:8px;
+}
+.ctrl-sec:last-child{margin-bottom:0}
+.ctrl-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.ctrl-row label{color:var(--ink);font-weight:500}
+.ctrl-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--focus);font-weight:600}
+.ctrl-sub{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+
+input[type="range"]{
+  -webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:999px;
+  background:rgba(255,255,255,.16);outline:none;margin:4px 0;cursor:pointer;
+}
+input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;
+  background:var(--focus);border:2px solid #0e1519;box-shadow:0 1px 4px rgba(0,0,0,.6);
+}
+input[type="range"]::-moz-range-thumb{
+  width:14px;height:14px;border-radius:50%;background:var(--focus);
+  border:2px solid #0e1519;box-shadow:0 1px 4px rgba(0,0,0,.6);
+}
+
+.cycle-track{
+  width:100%;height:6px;background:rgba(255,255,255,.12);border-radius:999px;
+  overflow:hidden;margin:6px 0 4px;
+}
+.cycle-fill{
+  height:100%;width:100%;background:#2ee58d;border-radius:999px;
+  transition:width .2s linear,background .2s;
+}
+.cycle-fill.paused{background:var(--accent)}
+
+.ctrl-actions{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px}
+.spd-grp{display:flex;background:rgba(0,0,0,.28);border-radius:6px;padding:2px;border:1px solid var(--line)}
+.spd-grp button{padding:3px 7px;font-size:11px;border-radius:4px}
+.mini-btn{padding:4px 8px;font-size:11.5px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12)}
+.mini-btn:hover{background:rgba(255,255,255,.16)}
+
+@media(max-width:740px){
+  #ctrlPanel{left:10px;right:10px;width:auto;top:58px;max-height:44%}
+  #legend{left:10px;right:10px;width:auto;top:58px;max-height:44%}
+  button{padding:6px 8px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="title">Aquaponic system, 3D design<small>Drag to orbit · Click #10 or Controller box for flow &amp; timer sliders</small></div>
+
+<!-- Interactive ESP32 Controller Drawer -->
+<aside id="ctrlPanel" aria-label="ESP32 Controller Settings">
+  <div class="ctrl-head">
+    <div class="ctrl-title"><span>ESP32 Controller</span><span id="ctrlBadge" class="pill-stat">PUMP RUN</span></div>
+    <button id="bCloseCtrl" class="ctrl-close" type="button" title="Close controller">✕</button>
+  </div>
+
+  <div class="ctrl-sec">
+    <div class="ctrl-row"><label for="sFlow">Pump flow rate</label><span id="vFlow" class="ctrl-val">300 L/h</span></div>
+    <input id="sFlow" type="range" min="100" max="600" step="10" value="300">
+    <div class="ctrl-sub"><span>Turnover: <strong id="vTurn">3.0×/h</strong></span><span>NFT film: <strong id="vFilm">1.8 mm</strong></span></div>
+  </div>
+
+  <div class="ctrl-sec">
+    <div class="ctrl-row"><label for="sOnMin">Pump ON duration</label><span id="vOnMin" class="ctrl-val">15 min</span></div>
+    <input id="sOnMin" type="range" min="5" max="60" step="5" value="15">
+
+    <div class="ctrl-row" style="margin-top:6px"><label for="sOffMin">Pump OFF pause</label><span id="vOffMin" class="ctrl-val">45 min</span></div>
+    <input id="sOffMin" type="range" min="0" max="60" step="5" value="45">
+
+    <div class="cycle-track"><div id="cycleBar" class="cycle-fill"></div></div>
+    <div class="ctrl-sub"><span id="vCyclePhase">ON phase active</span><span id="vCountdown">15:00</span></div>
+
+    <div class="ctrl-actions">
+      <div class="spd-grp" title="Timer simulation speed">
+        <button type="button" data-spd="1" class="on">1×</button>
+        <button type="button" data-spd="60">60× preview</button>
+      </div>
+      <button id="bResetCycle" class="mini-btn" type="button">Reset cycle</button>
+    </div>
+  </div>
+
+  <div class="ctrl-sec">
+    <div class="ctrl-row"><label for="sLightH">Grow light photoperiod</label><span id="vLightH" class="ctrl-val">16 h/day</span></div>
+    <input id="sLightH" type="range" min="0" max="24" step="1" value="16">
+    <div class="ctrl-sub"><span>Schedule: <strong id="vLightSched">06:00 – 22:00</strong></span><span>Output: <strong id="vLightState">ON</strong></span></div>
+  </div>
+
+  <div class="ctrl-sec">
+    <div class="ctrl-row"><label for="sFeedH">Auto-feeder interval</label><span id="vFeedH" class="ctrl-val">Every 12 h</span></div>
+    <input id="sFeedH" type="range" min="4" max="24" step="2" value="12">
+    <div class="ctrl-actions">
+      <span style="font-size:11px;color:var(--muted)">Doses: <strong id="vFeedDoses">2.0× / day</strong></span>
+      <button id="bPanelFeed" class="mini-btn" type="button">Dispense now</button>
+    </div>
+  </div>
+</aside>
+
+<!-- Parts List Drawer -->
+<div id="legend" hidden>
+  <div class="leg-head"><span>System Components (16)</span><button id="bClearSel" type="button">Clear focus</button></div>
+  <div id="legList"></div>
+</div>
+
+<!-- Bottom Control Toolbar -->
+<div id="bar">
+  <div class="grp" role="group" aria-label="Camera views">
+    <button data-v="q" class="on">3/4 view</button>
+    <button data-v="f">Front</button>
+    <button data-v="s">Side</button>
+    <button data-v="t">Top</button>
+  </div>
+  <div class="grp" role="group" aria-label="System controls">
+    <button id="bCtrl" class="on" aria-pressed="true">Controller</button>
+    <button id="bL" class="on" aria-pressed="true">Lights</button>
+    <button id="bX" aria-pressed="false">X-ray pipe</button>
+    <button id="bF" class="on" aria-pressed="true">Flow</button>
+    <button id="bFeed">Feed now</button>
+  </div>
+  <div class="grp" role="group" aria-label="Display options">
+    <button id="bNight" aria-pressed="false">Night</button>
+    <button id="bWhite" aria-pressed="false">White</button>
+    <button id="bN" class="on" aria-pressed="true">Numbers</button>
+    <button id="bP" aria-pressed="false">Parts list</button>
+    <button id="bR" aria-pressed="false">Spin</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+if (!window.THREE) {
+  stage.textContent = '3D library failed to load. Check network connection.';
+  return;
+}
+
+// Renderer & Scene
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0e1519);
+scene.fog = new THREE.FogExp2(0x0e1519, 0.011);
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.maxPolarAngle = Math.PI * 0.52;
+controls.minDistance = 5;
+controls.maxDistance = 48;
+
+// Lighting
+const hemi = new THREE.HemisphereLight(0xdfefff, 0x2a3640, 0.85);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xffffff, 0.72);
+sun.position.set(10, 22, 14);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 2;
+sun.shadow.camera.far = 45;
+const dCam = 13;
+sun.shadow.camera.left = -dCam;
+sun.shadow.camera.right = dCam;
+sun.shadow.camera.top = dCam + 8;
+sun.shadow.camera.bottom = -4;
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+const pl1 = new THREE.PointLight(0xd25cff, 1.4, 15);
+pl1.position.set(-2.5, 19.6, -1);
+scene.add(pl1);
+
+const pl2 = new THREE.PointLight(0xd25cff, 1.4, 15);
+pl2.position.set(2.5, 19.6, -1);
+scene.add(pl2);
+
+// Helpers
+const M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0.1 }, o || {}));
+const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const C = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s || 28);
+const S = r => new THREE.SphereGeometry(r, 16, 12);
+
+function mesh(g, m, x, y, z, p, shadow = true) {
+  const o = new THREE.Mesh(g, m);
+  o.position.set(x, y, z);
+  if (shadow && !m.transparent) {
+    o.castShadow = true;
+    o.receiveShadow = true;
+  }
+  (p || scene).add(o);
+  return o;
+}
+
+// Soft circular sprite texture for particles
+function makeCircleTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.55, 'rgba(255,255,255,0.85)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+}
+const circleTex = makeCircleTex();
+
+// Component grouping for 3D selection/highlight
+const partGroups = Array.from({ length: 16 }, () => new THREE.Group());
+partGroups.forEach(g => scene.add(g));
+const addPart = (idx, obj) => { partGroups[idx].add(obj); return obj; };
+
+// Materials
+const steel = M(0x1c2126, { metalness: 0.58, roughness: 0.38 });
+const black = M(0x0a0a0c, { roughness: 0.3, metalness: 0.2 });
+const white = M(0xf1f3f2);
+const grey = M(0x8a959c, { metalness: 0.4 });
+
+// Floor
+const fl = mesh(new THREE.PlaneGeometry(48, 48), M(0x131b20, { roughness: 0.9 }), 0, 0, 0, scene, false);
+fl.rotation.x = -Math.PI / 2;
+fl.receiveShadow = true;
+let grid = new THREE.GridHelper(48, 48, 0x2b3b45, 0x1c2830);
+grid.position.y = 0.01;
+scene.add(grid);
+
+// [10] Steel Stand
+[[-4.7, -1.9], [4.7, -1.9], [-4.7, 1.9], [4.7, 1.9]].forEach(p =>
+  addPart(10, mesh(B(0.22, 7.5, 0.22), steel, p[0], 3.75, p[1]))
+);
+addPart(10, mesh(B(9.7, 0.2, 4.3), steel, 0, 7.4, 0));
+addPart(10, mesh(B(9.6, 0.12, 4.2), steel, 0, 2.5, 0));
+
+// [2] Fish Tank
+const glass = M(0x9fd8e8, { transparent: true, opacity: 0.14, roughness: 0.06, depthWrite: false });
+const tankGlass = addPart(2, mesh(B(9, 4, 4), glass, 0, 9.5, 0, null, false));
+tankGlass.renderOrder = 3;
+
+const edges = new THREE.LineSegments(new THREE.EdgesGeometry(B(9, 4, 4)), new THREE.LineBasicMaterial({ color: 0x86aab8 }));
+edges.position.set(0, 9.5, 0);
+addPart(2, edges);
+
+addPart(2, mesh(B(9.2, 0.1, 0.16), steel, 0, 11.52, 1.96));
+addPart(2, mesh(B(9.2, 0.1, 0.16), steel, 0, 11.52, -1.96));
+addPart(2, mesh(B(0.16, 0.1, 4), steel, -4.55, 11.52, 0));
+addPart(2, mesh(B(0.16, 0.1, 4), steel, 4.55, 11.52, 0));
+
+const gravel = addPart(2, mesh(B(8.9, 0.3, 3.9), M(0xb7a688, { roughness: 0.95 }), 0, 7.75, 0, null, false));
+gravel.receiveShadow = true;
+
+const waterBody = addPart(2, mesh(B(8.9, 2.7, 3.9), M(0x3a9d8c, { transparent: true, opacity: 0.28, depthWrite: false }), 0, 8.95, 0, null, false));
+waterBody.renderOrder = 2;
+
+const surfGeo = new THREE.PlaneGeometry(8.88, 3.88, 36, 16);
+surfGeo.rotateX(-Math.PI / 2);
+const surfBaseY = new Float32Array(surfGeo.attributes.position.count);
+for (let i = 0; i < surfBaseY.length; i++) surfBaseY[i] = surfGeo.attributes.position.getY(i);
+const waterSurf = addPart(2, mesh(surfGeo, M(0x6ad4c4, { transparent: true, opacity: 0.42, roughness: 0.15, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }), 0, 10.3, 0, null, false));
+waterSurf.renderOrder = 2;
+
+for (let i = 0; i < 7; i++) {
+  const h = 1 + ((i * 53) % 10) / 10 * 1.1;
+  const stemMesh = addPart(2, mesh(C(0.03, 0.05, h, 6), M(0x3d9a4a), -3.2 + i * 1.1 + ((i * 7) % 3) * 0.2, 7.9 + h / 2, -1.5 + (i % 3) * 0.3, null, false));
+  stemMesh.renderOrder = 1;
+}
+
+// [14] Temperature probe & [13] Float switch
+addPart(14, mesh(C(0.04, 0.04, 1.3, 8), M(0x111111), -1.2, 3.5, 0.55));
+addPart(13, mesh(B(0.22, 0.22, 0.22), M(0xd9d34a), -0.85, 3.3, 0.35));
+addPart(13, mesh(C(0.03, 0.03, 1.1, 8), grey, -0.85, 3.85, 0.35));
+
+// [8] Air stone
+addPart(8, mesh(C(0.15, 0.15, 0.3, 12), M(0xcfd6da), 3.0, 7.9, -1.6));
+
+// Fish
+const fish = [];
+function fishGeo(back, belly) {
+  const prof = [[0, -1.02], [0.08, -0.98], [0.13, -0.9], [0.21, -0.7], [0.34, -0.4], [0.43, -0.05], [0.45, 0.25], [0.4, 0.6], [0.28, 0.85], [0.12, 0.98], [0, 1.02]].map(a => new THREE.Vector2(a[0], a[1]));
+  const g = new THREE.LatheGeometry(prof, 20);
+  g.rotateZ(-Math.PI / 2);
+  const p = g.attributes.position, cl = [], cb = new THREE.Color(back), ce = new THREE.Color(belly), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const t = THREE.MathUtils.smoothstep(-p.getY(i) / 0.45, -0.2, 0.7);
+    c.copy(cb).lerp(ce, t);
+    cl.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
+  g.scale(1, 1, 0.55);
+  return g;
+}
+const tsh = new THREE.Shape();
+tsh.moveTo(0, 0); tsh.lineTo(-0.55, 0.42); tsh.quadraticCurveTo(-0.4, 0, -0.55, -0.42); tsh.lineTo(0, 0);
+const dsh = new THREE.Shape();
+dsh.moveTo(-0.35, 0); dsh.quadraticCurveTo(-0.2, 0.35, 0.05, 0.38); dsh.quadraticCurveTo(0.3, 0.3, 0.4, 0); dsh.lineTo(-0.35, 0);
+const tailG = new THREE.ShapeGeometry(tsh), dorG = new THREE.ShapeGeometry(dsh);
+
+function makeFish(d) {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(fishGeo(d[0], d[1]), M(0xffffff, { vertexColors: true, roughness: 0.35, metalness: 0.15 })));
+  const fm = new THREE.MeshStandardMaterial({ color: d[2], side: THREE.DoubleSide, transparent: true, opacity: 0.85, roughness: 0.6, depthWrite: false });
+  const tail = new THREE.Group();
+  tail.position.set(-0.95, 0, 0);
+  tail.add(new THREE.Mesh(tailG, fm));
+  g.add(tail);
+  const dor = new THREE.Mesh(dorG, fm);
+  dor.position.set(0, 0.42, 0);
+  g.add(dor);
+  const fl = [1, -1].map(s => {
+    const p = new THREE.Group();
+    p.position.set(0.5, -0.12, s * 0.2);
+    const m = new THREE.Mesh(S(0.17), fm);
+    m.scale.set(1, 0.12, 0.5);
+    m.position.x = -0.12;
+    p.add(m);
+    g.add(p);
+    return p;
+  });
+  [1, -1].forEach(s => {
+    mesh(S(0.07), M(0xf6f6f6), 0.78, 0.12, s * 0.14, g, false);
+    mesh(S(0.04), M(0x111111), 0.82, 0.12, s * 0.16, g, false);
+  });
+  g.scale.setScalar(d[3]);
+  addPart(2, g);
+  return { g, tail, fl };
+}
+
+[
+  [0xe8590c, 0xffc078, 0xff8a3a, 0.62, 0],
+  [0xff8a2a, 0xffd8a8, 0xffa24a, 0.55, 1.3],
+  [0x7d8a90, 0xe6ebed, 0x9aa6ab, 0.60, 2.6],
+  [0xf76707, 0xffe0b0, 0xff922b, 0.50, 3.9],
+  [0x8d979c, 0xe3e8ea, 0xa7b1b5, 0.58, 5.1]
+].forEach((d, i) => {
+  const o = makeFish(d);
+  fish.push(Object.assign(o, {
+    ph: d[4],
+    A: 3.1 + i * 0.14,
+    Bz: 1.05 + (i % 3) * 0.22,
+    baseY: 8.55 + (i % 3) * 0.48,
+    w: 0.24 + i * 0.025,
+    feedBias: 0
+  }));
+});
+
+// [1] NFT Grow Pipe Group
+const pg = new THREE.Group();
+pg.position.set(0, 15.6, -1);
+pg.rotation.z = -0.02;
+addPart(1, pg);
+
+const pipeMat = M(0x0a0a0c, { roughness: 0.3, metalness: 0.2 });
+const pipe = mesh(C(0.55, 0.55, 10, 32), pipeMat, 0, 0, 0, pg);
+pipe.rotation.z = Math.PI / 2;
+[-5.05, 5.05].forEach(x => {
+  const c = mesh(C(0.6, 0.6, 0.14, 32), black, x, 0, 0, pg);
+  c.rotation.z = Math.PI / 2;
+});
+const nip = mesh(C(0.15, 0.15, 0.5, 12), black, -5.3, -0.3, 0, pg);
+nip.rotation.z = Math.PI / 2;
+mesh(C(0.15, 0.15, 0.7, 12), black, 4.7, -0.75, 0, pg);
+const nftWater = mesh(B(9.8, 0.045, 0.7), M(0x62d4f0, { transparent: true, opacity: 0.74 }), 0, -0.49, 0, pg, false);
+
+// Plants in 8 Net Cups
+const stem = M(0x3b8a3e), rootM = M(0xe8e0c8);
+let sd = 11;
+const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.72 });
+
+function leafGeo(len, wid, curl, col, ruf) {
+  const g = new THREE.PlaneGeometry(len, wid, 8, 4), p = g.attributes.position, cl = [], base = new THREE.Color(0xd7eba2), tip = new THREE.Color(col), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const u = Math.min(1, Math.max(0, (p.getX(i) + len / 2) / len)), v = p.getY(i) / (wid / 2), pw = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, 0.7))), 0.8);
+    p.setXYZ(i, u * len, v * wid / 2 * pw, -curl * len * u * u + 0.1 * wid * v * v * pw + ruf * Math.sin(v * 6 + u * 8) * u);
+    c.copy(base).lerp(tip, Math.min(1, u * 1.4));
+    cl.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
+  g.rotateX(-Math.PI / 2);
+  g.computeVertexNormals();
+  return g;
+}
+
+const gLet = [leafGeo(0.3, 0.24, 0.2, 0x72c04c, 0.025), leafGeo(0.42, 0.36, 0.28, 0x52aa3c, 0.05), leafGeo(0.54, 0.5, 0.34, 0x3f9a35, 0.07)];
+const gRed = [leafGeo(0.3, 0.24, 0.2, 0xa04058, 0.025), leafGeo(0.42, 0.36, 0.28, 0x86304a, 0.05), leafGeo(0.54, 0.5, 0.34, 0x6f2540, 0.07)];
+const gBas = leafGeo(0.4, 0.28, 0.15, 0x2f9040, 0.012);
+const gPak = leafGeo(0.62, 0.5, 0.2, 0x2f9a46, 0.02);
+const gMint = leafGeo(0.26, 0.19, 0.1, 0x3aa356, 0.03);
+
+function addLeaf(p, geo, x, y, z, yaw, el, s) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = yaw;
+  if (s) g.scale.setScalar(s);
+  const m = new THREE.Mesh(geo, leafMat);
+  m.rotation.z = el;
+  m.castShadow = true;
+  g.add(m);
+  p.add(g);
+}
+
+function plant(type, x) {
+  const ph = new THREE.Group();
+  ph.position.set(x, 0.82, 0);
+  pg.add(ph);
+  if (type === 'L' || type === 'R') {
+    const G = type === 'L' ? gLet : gRed, n = 16;
+    for (let k = 0; k < n; k++) {
+      const r = k / (n - 1);
+      addLeaf(ph, G[r < 0.35 ? 0 : r < 0.7 ? 1 : 2], 0, 0.03 + r * 0.08, 0, k * 2.4, 1.15 - r * 0.8 + rnd() * 0.1);
+    }
+    mesh(S(0.07), M(0xb8d98a), 0, 0.06, 0, ph, false);
+  } else if (type === 'B' || type === 'M') {
+    const H = type === 'B' ? 1.3 : 1.1, sp = type === 'B' ? 0.21 : 0.15, G = type === 'B' ? gBas : gMint, s0 = type === 'B' ? 1 : 0.9;
+    mesh(C(0.022, 0.035, H, 6), stem, 0, H / 2, 0, ph);
+    const nn = Math.floor(H / sp) - 1;
+    for (let n = 0; n < nn; n++) {
+      const y = 0.2 + n * sp, sc = (1 - (n / (nn + 2)) * 0.45) * s0;
+      for (let q = 0; q < 2; q++) addLeaf(ph, G, 0, y, 0, (n * Math.PI) / 2 + q * Math.PI, 0.8 - n * 0.04, sc);
+    }
+    for (let k = 0; k < 3; k++) addLeaf(ph, G, 0, H, 0, k * 2.1, 1.2, 0.45);
+  } else {
+    for (let k = 0; k < 9; k++) {
+      const r = k / 8, lean = 0.2 + r * 0.4, h = 0.5 - r * 0.1, sx = Math.sin(lean) * h, sy = Math.cos(lean) * h, g = new THREE.Group();
+      g.rotation.y = k * 2.4;
+      g.position.y = 0.03;
+      ph.add(g);
+      const st = mesh(C(0.04, 0.06, h, 6), M(0xeaf2cf, { roughness: 0.6 }), sx / 2, sy / 2, 0, g);
+      st.rotation.z = -lean;
+      addLeaf(g, gPak, sx, sy, 0, 0, Math.PI / 2 - lean - 0.35, 1 - r * 0.1);
+    }
+  }
+}
+
+for (let i = 0; i < 8; i++) {
+  const x = -3.5 + i;
+  mesh(C(0.27, 0.19, 0.4), white, x, 0.62, 0, pg);
+  mesh(new THREE.TorusGeometry(0.27, 0.025, 8, 24), white, x, 0.82, 0, pg).rotation.x = Math.PI / 2;
+  for (let k = 0; k < 14; k++) {
+    const a = k * 2.4, rr = k < 1 ? 0 : 0.07 + 0.12 * Math.sqrt(k / 14);
+    mesh(S(0.055), M(k % 2 ? 0x9a5a3a : 0xb06a44, { roughness: 1 }), x + Math.cos(a) * rr, 0.79 + (k < 5 ? 0.03 : 0), Math.sin(a) * rr, pg, false);
+  }
+  plant(['L', 'B', 'P', 'R', 'M', 'B', 'P', 'L'][i], x);
+  for (let r = 0; r < 6; r++) {
+    const rt = mesh(C(0.018, 0.006, 0.8, 5), rootM, x + (r - 2.5) * 0.045, 0.02, (((r * 5) % 3) - 1) * 0.05, pg, false);
+    rt.rotation.z = (r - 2.5) * 0.05;
+    rt.rotation.x = (((r * 7) % 3) - 1) * 0.08;
+  }
+}
+
+// [0] Posts, Arms & LED Grow Bars
+[-4.2, 4.2].forEach(x => {
+  addPart(0, mesh(B(0.2, 8.9, 0.2), steel, x, 15.95, -1.8));
+  addPart(0, mesh(B(0.3, 0.15, 1.4), steel, x, 14.9, -1.1));
+  addPart(0, mesh(B(0.2, 0.12, 1.7), steel, x, 20.4, -1));
+});
+const ledM = new THREE.MeshStandardMaterial({ color: 0x330044, emissive: 0xd040ff, emissiveIntensity: 1.75 });
+[-1.35, -0.55].forEach(z => {
+  addPart(0, mesh(B(9.6, 0.12, 0.5), M(0xcfd5d8, { metalness: 0.6 }), 0, 20.2, z));
+  addPart(0, mesh(B(9.2, 0.04, 0.22), ledM, 0, 20.12, z, null, false));
+});
+
+// [4] Mechanical Filter & [5] Biofilter
+const clear = M(0x7fb5cc, { transparent: true, opacity: 0.35, depthWrite: false });
+const wtr = M(0x3a9d8c, { transparent: true, opacity: 0.36, depthWrite: false });
+
+addPart(4, mesh(C(0.7, 0.7, 1.7), clear, -3.2, 3.4, 0, null, false)).renderOrder = 2;
+addPart(4, mesh(C(0.55, 0.55, 1.1), M(0xd9c46a, { roughness: 0.95 }), -3.2, 3.3, 0));
+addPart(4, mesh(C(0.68, 0.68, 1.3), wtr, -3.2, 3.25, 0, null, false)).renderOrder = 2;
+
+addPart(5, mesh(C(0.8, 0.8, 1.7), clear, -1.2, 3.4, 0, null, false)).renderOrder = 2;
+addPart(5, mesh(C(0.4, 0.4, 1.0), M(0xc86a3a, { roughness: 0.95 }), -1.2, 3.25, 0));
+addPart(5, mesh(C(0.78, 0.78, 1.3), wtr, -1.2, 3.25, 0, null, false)).renderOrder = 2;
+
+// [3] Submersible Pump
+addPart(3, mesh(B(0.32, 0.32, 0.32), M(0x15191c), -0.65, 2.78, 0));
+addPart(3, mesh(C(0.05, 0.05, 0.3, 8), M(0x15191c), -0.65, 3.05, 0));
+
+// [9] ESP32 Controller Box + Live OLED Telemetry Texture
+const oledCanvas = document.createElement('canvas');
+oledCanvas.width = 256;
+oledCanvas.height = 128;
+const octx = oledCanvas.getContext('2d');
+const oledTex = new THREE.CanvasTexture(oledCanvas);
+const oledMat = new THREE.MeshStandardMaterial({ map: oledTex, emissiveMap: oledTex, emissive: 0xffffff, emissiveIntensity: 0.95, roughness: 0.3 });
+
+const ctrlHousing = addPart(9, mesh(B(1.2, 1.0, 0.5), M(0x2a3238), 5.8, 15.1, -1.59));
+const ctrlScreen = addPart(9, mesh(B(0.84, 0.42, 0.02), oledMat, 5.8, 15.3, -1.33, null, false));
+addPart(9, mesh(B(1.4, 1.2, 0.04), steel, 5.8, 15.1, -1.86));
+const statusLeds = [0, 1, 2].map(i => {
+  const m = addPart(9, mesh(C(0.05, 0.05, 0.04, 8), M(0x22e584, { emissive: 0x0f8a48 }), 5.5 + i * 0.3, 14.85, -1.33, null, false));
+  m.rotation.x = Math.PI / 2;
+  return m;
+});
+
+// Controller State
+const ctrlState = {
+  flowRate: 300,      // L/h (100 - 600)
+  onMin: 15,          // min (5 - 60)
+  offMin: 45,         // min (0 - 60, 0 = continuous)
+  lightHours: 16,     // h/day (0 - 24)
+  feedIntervalH: 12,  // h (4 - 24)
+  simSpeed: 1,        // 1x or 60x
+  phase: 'ON',        // 'ON' or 'OFF'
+  phaseElapsed: 0,    // simulated seconds elapsed in current phase
+  feedElapsed: 0,     // simulated seconds elapsed since last feed
+  masterPumpOn: true, // master toggle from toolbar
+  lightsOn: true,
+  feedPulse: 0
+};
+
+function isPumpActive() {
+  if (!ctrlState.masterPumpOn) return false;
+  if (ctrlState.offMin === 0) return true;
+  return ctrlState.phase === 'ON';
+}
+
+function updateOLED() {
+  const active = isPumpActive();
+  octx.fillStyle = '#061814';
+  octx.fillRect(0, 0, 256, 128);
+  octx.strokeStyle = '#1fd47a';
+  octx.lineWidth = 3;
+  octx.strokeRect(4, 4, 248, 120);
+
+  octx.fillStyle = '#7fe3ff';
+  octx.font = 'bold 15px monospace';
+  octx.fillText('ESP32-S3 AQUA CTRL', 14, 24);
+
+  octx.fillStyle = '#e6eef1';
+  octx.font = '14px monospace';
+  octx.fillText(`T:26.4C  FLOW:${ctrlState.flowRate}L/h`, 14, 46);
+
+  octx.fillStyle = active ? '#2ee58d' : '#ff7b7b';
+  const dutyStr = ctrlState.offMin === 0 ? 'CONT 24/7' : `${ctrlState.onMin}m/${ctrlState.offMin}m`;
+  octx.fillText(`PUMP:${active ? 'RUN' : 'OFF'} ${dutyStr}`, 14, 68);
+
+  octx.fillStyle = ctrlState.lightsOn ? '#e49cff' : '#9fb1ba';
+  octx.fillText(`LED:${ctrlState.lightsOn ? ctrlState.lightHours + 'h/d' : 'OFF'}  FEED:${ctrlState.feedIntervalH}h`, 14, 90);
+
+  // Bottom progress bar on OLED
+  octx.fillStyle = 'rgba(255,255,255,0.14)';
+  octx.fillRect(14, 102, 228, 10);
+  let pct = 1;
+  if (ctrlState.masterPumpOn && ctrlState.offMin > 0) {
+    const dur = (ctrlState.phase === 'ON' ? ctrlState.onMin : ctrlState.offMin) * 60;
+    pct = Math.max(0, Math.min(1, 1 - ctrlState.phaseElapsed / dur));
+  }
+  octx.fillStyle = active ? '#2ee58d' : (ctrlState.masterPumpOn ? '#f2c14e' : '#ff7b7b');
+  octx.fillRect(14, 102, Math.round(228 * pct), 10);
+
+  oledTex.needsUpdate = true;
+}
+updateOLED();
+
+// [8] Air Pump
+addPart(8, mesh(B(0.9, 0.5, 0.6), M(0x22292e), 3.6, 2.85, -1.2));
+addPart(8, mesh(C(0.07, 0.07, 0.12, 10), grey, 3.6, 3.16, -1.2));
+
+// [7] Auto Fish Feeder
+addPart(7, mesh(C(0.45, 0.45, 1.2), clear, 2.2, 13.4, 1.3, null, false)).renderOrder = 2;
+addPart(7, mesh(C(0.4, 0.4, 0.7), M(0x7a4a2a, { roughness: 1 }), 2.2, 13.15, 1.3));
+addPart(7, mesh(C(0.48, 0.48, 0.1), black, 2.2, 14.05, 1.3));
+addPart(7, mesh(B(0.5, 0.35, 0.5), M(0x2a3238), 2.2, 14.28, 1.3));
+addPart(7, mesh(C(0.12, 0.12, 0.9, 12), grey, 2.2, 12.35, 1.3));
+addPart(7, mesh(B(0.25, 1.3, 0.25), steel, 2.8, 12.15, 1.3));
+
+// Plumbing & Tubes
+const tubeM = M(0x7fb2d0, { transparent: true, opacity: 0.85 });
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+function roundTube(pts, r, rad, mat, partIdx) {
+  const cp = new THREE.CurvePath();
+  let prev = pts[0].clone();
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+    const d1 = b.clone().sub(a).normalize(), d2 = c.clone().sub(b).normalize();
+    const k = Math.min(rad, a.distanceTo(b) / 2, b.distanceTo(c) / 2);
+    const p1 = b.clone().addScaledVector(d1, -k), p2 = b.clone().addScaledVector(d2, k);
+    cp.add(new THREE.LineCurve3(prev, p1));
+    cp.add(new THREE.QuadraticBezierCurve3(p1, b.clone(), p2));
+    prev = p2;
+  }
+  cp.add(new THREE.LineCurve3(prev, pts[pts.length - 1]));
+  const m = mesh(new THREE.TubeGeometry(cp, 200, r, 10), mat, 0, 0, 0);
+  if (partIdx !== undefined) addPart(partIdx, m);
+  m.userData.path = cp;
+  return m;
+}
+
+const cB = new THREE.LineCurve3(V(-2.55, 3.65, 0), V(-1.95, 3.65, 0));
+addPart(5, mesh(new THREE.TubeGeometry(cB, 16, 0.11, 10), M(0x9aa3a8, { roughness: 0.4 }), 0, 0, 0));
+
+const cC = new THREE.CatmullRomCurve3([
+  V(-0.65, 3.05, 0), V(-0.65, 4.8, -0.2), V(-0.9, 5, -2.4),
+  V(-5.5, 5, -2.4), V(-5.5, 10, -2.4), V(-5.5, 15.2, -1.4), V(-5.2, 15.3, -1)
+], false, 'catmullrom', 0.2);
+addPart(11, mesh(new THREE.TubeGeometry(cC, 70, 0.09, 8), tubeM, 0, 0, 0));
+
+const cP = new THREE.LineCurve3(V(-5, 15.2, -1), V(4.7, 15, -1));
+
+const cD = new THREE.CatmullRomCurve3([
+  V(4.7, 14.85, -1), V(4.4, 13.5, -1), V(3.8, 12, -0.8), V(3.8, 10.35, -0.6)
+], false, 'catmullrom', 0.2);
+addPart(6, mesh(new THREE.TubeGeometry(cD, 60, 0.1, 8), tubeM, 0, 0, 0));
+
+roundTube([
+  V(3.6, 3.2, -1.2), V(3.6, 3.7, -1.2), V(4.92, 3.7, -1.2),
+  V(4.92, 3.7, -1.9), V(4.92, 12.4, -1.9), V(3, 12.4, -1.9),
+  V(3, 12.4, -1.6), V(3, 8.05, -1.6)
+], 0.045, 0.35, M(0xeef3f5, { roughness: 0.35 }), 8);
+[5.5, 9, 12].forEach(y => {
+  addPart(8, mesh(B(0.11, 0.1, 0.1), M(0x22292e), 4.865, y, -1.9));
+  addPart(8, mesh(C(0.075, 0.075, 0.12, 12), M(0x22292e), 4.92, y, -1.9));
+});
+addPart(8, mesh(C(0.09, 0.09, 0.3, 12), M(0x22292e), 4.2, 12.4, -1.9)).rotation.z = Math.PI / 2;
+
+const pvc = M(0xe3e7ea, { roughness: 0.4 });
+const cO = roundTube([
+  V(-4.0, 10.23, 0.3), V(-5.05, 10.23, 0.3), V(-5.05, 4.95, 0.3),
+  V(-3.2, 4.95, 0.3), V(-3.2, 4.2, 0.3)
+], 0.14, 0.35, pvc, 12).userData.path;
+[-4.45, -4.55].forEach(x => {
+  addPart(12, mesh(C(0.26, 0.26, 0.07, 20), pvc, x, 10.23, 0.3)).rotation.z = Math.PI / 2;
+});
+addPart(12, mesh(C(0.2, 0.2, 0.25, 14), M(0x9aa3a8), -4.0, 10.23, 0.3)).rotation.z = Math.PI / 2;
+
+const wire = (c, pts) => roundTube(pts, 0.03, 0.25, M(c, { roughness: 0.5 }), 15);
+wire(0xd9382f, [V(-0.5, 2.85, 0.1), V(-0.5, 4.0, 0.1), V(-0.55, 4.4, 0.15)]);
+const sl = M(0x23282c, { roughness: 0.75 }), rg = M(0x14181b);
+roundTube([
+  V(-0.55, 4.4, 0.15), V(-0.55, 4.4, -1.6), V(-0.55, 2.72, -1.6),
+  V(5.8, 2.72, -1.6), V(5.8, 2.72, -1.74), V(5.8, 14.6, -1.74)
+], 0.09, 0.3, sl, 15);
+addPart(15, mesh(C(0.13, 0.13, 0.08, 14), sl, -0.55, 4.4, 0.15));
+addPart(15, mesh(B(0.22, 20.6, 0.22), steel, 5.8, 10.3, -1.95));
+[5, 7.2].forEach(y => addPart(15, mesh(B(1.4, 0.12, 0.2), steel, 5.2, y, -2.07)));
+[3.5, 5.5, 7.5, 9.5, 11.5, 13.5].forEach(y => addPart(15, mesh(C(0.115, 0.115, 0.06, 12), rg, 5.8, y, -1.74)));
+[17, 19].forEach(y => addPart(15, mesh(C(0.06, 0.06, 0.05, 10), rg, 5.8, y, -1.74)));
+[0.8, 2.4, 4.2].forEach(x => {
+  addPart(15, mesh(C(0.115, 0.115, 0.06, 12), rg, x, 2.72, -1.6)).rotation.z = Math.PI / 2;
+});
+wire(0xf2c14e, [V(-0.85, 3.4, 0.35), V(-0.85, 4.2, 0.35), V(-0.6, 4.4, 0.17)]);
+wire(0x3bb54a, [V(-1.2, 4.15, 0.55), V(-1.2, 4.4, 0.55), V(-0.58, 4.4, 0.2)]);
+wire(0x2f7ae5, [V(3.6, 3.0, -1.5), V(3.6, 3.0, -1.6), V(3.6, 2.78, -1.6)]);
+addPart(15, mesh(C(0.13, 0.13, 0.08, 14), sl, 5.8, 14.6, -1.74));
+addPart(15, mesh(C(0.07, 0.07, 0.1, 10), sl, 5.8, 15.65, -1.74));
+wire(0xff9f1c, [V(5.8, 15.7, -1.74), V(5.8, 16, -1.74), V(5.8, 20.2, -1.74), V(5.8, 20.2, -1.35), V(5.05, 20.2, -1.35)]);
+wire(0xff9f1c, [V(4.82, 20.15, -1.35), V(5.05, 20.15, -1.35), V(5.05, 20.15, -0.55), V(4.82, 20.15, -0.55)]);
+
+// Flow Particles
+const segs = [cO, cB, cC, cP, cD], lens = segs.map(c => c.getLength()), L = lens.reduce((a, b) => a + b, 0);
+const N = 110, fpos = new Float32Array(N * 3), fs = [];
+for (let i = 0; i < N; i++) fs.push(i / N);
+const fg = new THREE.BufferGeometry();
+fg.setAttribute('position', new THREE.BufferAttribute(fpos, 3));
+const flow = new THREE.Points(fg, new THREE.PointsMaterial({
+  color: 0x8fefff, size: 0.24, map: circleTex, depthTest: false, transparent: true, opacity: 0.9
+}));
+flow.renderOrder = 9;
+flow.frustumCulled = false;
+scene.add(flow);
+
+function onPath(s, o) {
+  let d = s * L, i = 0;
+  while (i < segs.length - 1 && d > lens[i]) { d -= lens[i]; i++; }
+  const c = segs[i];
+  c.getPointAt(Math.min(1, d / lens[i]), o);
+  return o;
+}
+
+// Drain Splash Droplets
+const NS = 16, spos = new Float32Array(NS * 3), ss = [];
+for (let i = 0; i < NS; i++) ss.push({ t: i / NS, a: i * 2.399, r: 0.15 + (i % 4) * 0.08 });
+const sg = new THREE.BufferGeometry();
+sg.setAttribute('position', new THREE.BufferAttribute(spos, 3));
+const splash = new THREE.Points(sg, new THREE.PointsMaterial({
+  color: 0xbff6ff, size: 0.16, map: circleTex, transparent: true, opacity: 0.75
+}));
+splash.frustumCulled = false;
+scene.add(splash);
+
+// Air Bubbles & Floating Fish Pellets
+const NB = 28, bpos = new Float32Array(NB * 3), bs = [];
+for (let i = 0; i < NB; i++) bs.push({ t: i / NB, s: 0.5 + Math.random() * 0.5, p: Math.random() * 6 });
+const bg = new THREE.BufferGeometry();
+bg.setAttribute('position', new THREE.BufferAttribute(bpos, 3));
+const bub = new THREE.Points(bg, new THREE.PointsMaterial({
+  color: 0xffffff, size: 0.15, map: circleTex, transparent: true, opacity: 0.85
+}));
+bub.frustumCulled = false;
+scene.add(bub);
+
+const NP = 10, ppos = new Float32Array(NP * 3), pellets = [];
+for (let i = 0; i < NP; i++) pellets.push({ active: false, x: 0, y: -50, z: 0, vy: 0, life: 0 });
+const pg2 = new THREE.BufferGeometry();
+pg2.setAttribute('position', new THREE.BufferAttribute(ppos, 3));
+const pel = new THREE.Points(pg2, new THREE.PointsMaterial({
+  color: 0xc87d3b, size: 0.2, map: circleTex, transparent: true
+}));
+pel.frustumCulled = false;
+scene.add(pel);
+
+function triggerFeed() {
+  ctrlState.feedElapsed = 0;
+  ctrlState.feedPulse = 2.2;
+  updateOLED();
+  pellets.forEach((p, i) => {
+    p.active = true;
+    p.delay = i * 0.11;
+    p.x = 2.2 + (Math.random() - 0.5) * 0.25;
+    p.y = 11.85;
+    p.z = 1.3 + (Math.random() - 0.5) * 0.25;
+    p.vy = 0;
+    p.life = 7.5 + Math.random() * 2;
+  });
+}
+
+// Parts List + Interactive Badges + 3D Selection Box
+const parts = [
+  ['LED grow bars', 'Red 660 nm and blue 450 nm, about 30–50 W, height-adjustable.', [0, 20.9, -0.95]],
+  ['NFT grow pipe', '110 mm black PVC, 8 net cups, 1–2% slope toward the drain.', [0, 16.6, -1]],
+  ['Fish tank', '90 × 40 × 40 cm glass, about 100 L working volume.', [-4.1, 11.9, 2.1]],
+  ['Submersible pump', 'Sits inside the biofilter tank, lifts water to the grow pipe, switched by the flow controller.', [-0.65, 3.3, 0]],
+  ['Mechanical filter', 'Receives the tank overflow by gravity. Sponge or floss catches fish solids.', [-3.2, 4.5, 0]],
+  ['Biofilter', 'Bio media, submerged gravity feed from mechanical filter, aerated.', [-1.2, 4.6, 0]],
+  ['Return drain', 'Gravity return above the water, adds oxygen via surface splash.', [3.8, 12.4, -0.8]],
+  ['Auto fish feeder', 'Sealed hopper, auger and stepper motor, chute over the tank.', [2.2, 14.7, 1.3]],
+  ['Air pump and air-stone', 'Runs 24/7, check valve above water level.', [3.6, 3.6, -1.2]],
+  ['Controller box', 'Hangs on the side column at eye level. ESP32, RTC, relays, OLED display. Sets pump cycles, lights, feeding.', [5.8, 16.0, -1.6]],
+  ['Steel stand', 'Rated above 200 kg, two shelves.', [4.7, 5, 1.9]],
+  ['Supply line', 'Pump line from the biofilter up to the grow pipe inlet.', [-5.5, 10, -2.4]],
+  ['Overflow pipe', 'Side-wall bulkhead 12.7 cm (5 in) below the tank top. Sets the water level and gravity-feeds the filters.', [-5.05, 8, 0.3]],
+  ['Float switch', 'Low-water cut-off in the biofilter, just above the pump.', [-0.85, 4.5, 0.35]],
+  ['Temperature probe', 'Black rod in the biofilter tank (same water as the fish tank), reports temperature to the controller.', [-1.2, 4.7, 0.55]],
+  ['Cabling', 'Red: pump. Yellow: float switch. Green: temperature probe. Blue: air pump. They join one black sleeve to the controller. Orange: grow lights.', [5.8, 9, -1.74]]
+];
+
+const lg = $('legend'), legList = $('legList'), ctrlPanel = $('ctrlPanel'), badges = [], legRows = [];
+let selectedPart = -1;
+const selBox = new THREE.BoxHelper(partGroups[0], 0x7fe3ff);
+selBox.visible = false;
+scene.add(selBox);
+
+let camGoalPos = null, camGoalTarget = null;
+controls.addEventListener('start', () => { camGoalPos = null; camGoalTarget = null; });
+
+function setCtrlPanelOpen(open) {
+  ctrlPanel.hidden = !open;
+  $('bCtrl').classList.toggle('on', open);
+  $('bCtrl').setAttribute('aria-pressed', String(open));
+  if (open && window.innerWidth <= 740 && !lg.hidden) {
+    lg.hidden = true;
+    $('bP').classList.remove('on');
+    $('bP').setAttribute('aria-pressed', 'false');
+  }
+}
+
+function setLegendOpen(open) {
+  lg.hidden = !open;
+  $('bP').classList.toggle('on', open);
+  $('bP').setAttribute('aria-pressed', String(open));
+  if (open && window.innerWidth <= 740 && !ctrlPanel.hidden) {
+    setCtrlPanelOpen(false);
+  }
+}
+
+function selectPart(idx) {
+  if (idx < 0 || idx >= parts.length) {
+    selectedPart = -1;
+    selBox.visible = false;
+    badges.forEach(b => b.e.classList.remove('active'));
+    legRows.forEach(r => r.classList.remove('active'));
+    return;
+  }
+  selectedPart = idx;
+  badges.forEach((b, i) => b.e.classList.toggle('active', i === idx));
+  legRows.forEach((r, i) => r.classList.toggle('active', i === idx));
+
+  if (idx === 9) {
+    setCtrlPanelOpen(true);
+  } else {
+    setLegendOpen(true);
+    legRows[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  selBox.setFromObject(partGroups[idx]);
+  selBox.visible = true;
+
+  const box = new THREE.Box3().setFromObject(partGroups[idx]);
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3()).length();
+  const dist = Math.max(6.5, Math.min(24, size * 1.65));
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  if (dir.lengthSq() < 0.01) dir.set(0.4, 0.3, 0.85).normalize();
+  camGoalTarget = center;
+  camGoalPos = center.clone().addScaledVector(dir, dist);
+  camGoalPos.y = Math.max(1.5, camGoalPos.y);
+}
+
+parts.forEach((p, i) => {
+  const row = document.createElement('div');
+  row.className = 'leg-item';
+  row.innerHTML = '<b>' + (i + 1) + '</b><span><strong>' + p[0] + '.</strong> ' + p[1] + '</span>';
+  row.onclick = () => selectPart(i);
+  legList.appendChild(row);
+  legRows.push(row);
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'badge';
+  btn.textContent = i + 1;
+  btn.title = (i + 1) + '. ' + p[0];
+  btn.setAttribute('aria-label', (i + 1) + '. ' + p[0]);
+  btn.onclick = e => { e.stopPropagation(); selectPart(i); };
+  stage.appendChild(btn);
+  badges.push({ e: btn, v: new THREE.Vector3(...p[2]) });
+});
+$('bClearSel').onclick = () => selectPart(-1);
+
+// Direct 3D click on Controller Box
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  downPos = { x: e.clientX, y: e.clientY };
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects([ctrlHousing, ctrlScreen], false);
+  if (hits.length > 0) selectPart(9);
+});
+
+// Controller Slider Wiring
+function syncControllerUI() {
+  const flowRatio = ctrlState.flowRate / 300;
+  $('vFlow').textContent = `${ctrlState.flowRate} L/h`;
+  $('vTurn').textContent = `${(ctrlState.flowRate / 100).toFixed(1)}×/h`;
+  $('vFilm').textContent = `${(1.2 + flowRatio * 0.6).toFixed(1)} mm`;
+
+  nftWater.scale.y = isPumpActive() ? (0.45 + flowRatio * 0.55) : 0.15;
+
+  $('vOnMin').textContent = `${ctrlState.onMin} min`;
+  $('vOffMin').textContent = ctrlState.offMin === 0 ? '0 min (24/7)' : `${ctrlState.offMin} min`;
+
+  const active = isPumpActive();
+  flow.visible = active;
+  splash.visible = active;
+  statusLeds[0].material.emissive.setHex(active ? 0x0f8a48 : 0x661111);
+
+  const badge = $('ctrlBadge');
+  if (!ctrlState.masterPumpOn) {
+    badge.textContent = 'MANUAL OFF';
+    badge.className = 'pill-stat off';
+  } else if (ctrlState.offMin === 0) {
+    badge.textContent = 'CONTINUOUS';
+    badge.className = 'pill-stat';
+  } else if (ctrlState.phase === 'ON') {
+    badge.textContent = 'PUMP RUN';
+    badge.className = 'pill-stat';
+  } else {
+    badge.textContent = 'CYCLE PAUSE';
+    badge.className = 'pill-stat off';
+  }
+
+  $('vLightH').textContent = `${ctrlState.lightHours} h/day`;
+  const endH = (6 + ctrlState.lightHours) % 24;
+  $('vLightSched').textContent = ctrlState.lightHours === 0 ? 'Disabled' : `06:00 – ${String(endH).padStart(2, '0')}:00`;
+  $('vLightState').textContent = ctrlState.lightsOn ? 'ON' : 'OFF';
+
+  $('vFeedH').textContent = `Every ${ctrlState.feedIntervalH} h`;
+  $('vFeedDoses').textContent = `${(24 / ctrlState.feedIntervalH).toFixed(1)}× / day`;
+
+  updateOLED();
+}
+
+$('sFlow').oninput = e => {
+  ctrlState.flowRate = Number(e.target.value);
+  syncControllerUI();
+};
+
+$('sOnMin').oninput = e => {
+  ctrlState.onMin = Number(e.target.value);
+  ctrlState.phaseElapsed = 0;
+  syncControllerUI();
+};
+
+$('sOffMin').oninput = e => {
+  ctrlState.offMin = Number(e.target.value);
+  ctrlState.phaseElapsed = 0;
+  if (ctrlState.offMin === 0) ctrlState.phase = 'ON';
+  syncControllerUI();
+};
+
+$('sLightH').oninput = e => {
+  ctrlState.lightHours = Number(e.target.value);
+  const shouldBeOn = ctrlState.lightHours > 0;
+  if (ctrlState.lightsOn !== shouldBeOn) {
+    ctrlState.lightsOn = shouldBeOn;
+    $('bL').classList.toggle('on', shouldBeOn);
+    $('bL').setAttribute('aria-pressed', String(shouldBeOn));
+    ledM.emissiveIntensity = shouldBeOn ? 1.75 : 0;
+    pl1.visible = pl2.visible = shouldBeOn;
+    statusLeds[1].material.emissive.setHex(shouldBeOn ? 0x0f8a48 : 0x331111);
+  }
+  syncControllerUI();
+};
+
+$('sFeedH').oninput = e => {
+  ctrlState.feedIntervalH = Number(e.target.value);
+  ctrlState.feedElapsed = 0;
+  syncControllerUI();
+};
+
+document.querySelectorAll('[data-spd]').forEach(btn => {
+  btn.onclick = () => {
+    ctrlState.simSpeed = Number(btn.dataset.spd);
+    document.querySelectorAll('[data-spd]').forEach(b => b.classList.toggle('on', b === btn));
+  };
+});
+
+$('bResetCycle').onclick = () => {
+  ctrlState.phase = 'ON';
+  ctrlState.phaseElapsed = 0;
+  if (!ctrlState.masterPumpOn) {
+    ctrlState.masterPumpOn = true;
+    $('bF').classList.add('on');
+    $('bF').setAttribute('aria-pressed', 'true');
+  }
+  syncControllerUI();
+};
+
+$('bPanelFeed').onclick = triggerFeed;
+$('bCloseCtrl').onclick = () => setCtrlPanelOpen(false);
+syncControllerUI();
+
+// Viewport & Camera Views
+function fit() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+const views = { q: [11, 15, 26], f: [0, 11, 27], s: [27, 11, 0], t: [0, 34, 0.1] };
+function view(k, instant = false) {
+  document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === k));
+  let v = views[k].slice();
+  if (camera.aspect < 0.9) v = v.map(n => n * 1.42);
+  if (instant) {
+    camera.position.set(v[0], v[1], v[2]);
+    controls.target.set(0, 10, 0);
+    controls.update();
+  } else {
+    camGoalPos = new THREE.Vector3(v[0], v[1], v[2]);
+    camGoalTarget = new THREE.Vector3(0, 10, 0);
+  }
+}
+view('q', true);
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => view(b.dataset.v));
+
+// Toolbar Toggles
+let badgesOn = true;
+const tog = (id, fn) => {
+  const b = $(id);
+  b.onclick = () => {
+    const on = b.classList.toggle('on');
+    b.setAttribute('aria-pressed', String(on));
+    fn(on);
+  };
+};
+
+tog('bCtrl', on => setCtrlPanelOpen(on));
+
+tog('bL', on => {
+  ctrlState.lightsOn = on;
+  if (on && ctrlState.lightHours === 0) {
+    ctrlState.lightHours = 16;
+    $('sLightH').value = '16';
+  }
+  ledM.emissiveIntensity = on ? 1.75 : 0;
+  pl1.visible = pl2.visible = on;
+  statusLeds[1].material.emissive.setHex(on ? 0x0f8a48 : 0x331111);
+  syncControllerUI();
+});
+
+tog('bX', on => {
+  pipeMat.transparent = on;
+  pipeMat.opacity = on ? 0.22 : 1;
+  pipeMat.depthWrite = !on;
+  pipeMat.needsUpdate = true;
+});
+
+tog('bF', on => {
+  ctrlState.masterPumpOn = on;
+  if (on && ctrlState.offMin > 0 && ctrlState.phase === 'OFF') {
+    ctrlState.phase = 'ON';
+    ctrlState.phaseElapsed = 0;
+  }
+  syncControllerUI();
+});
+
+// Background themes: default dark, night, white (Night and White are mutually exclusive)
+const THEMES = {
+  dark:  { bg: 0x0e1519, hemi: 0.85, sun: 0.72, floor: 0x131b20, g1: 0x2b3b45, g2: 0x1c2830 },
+  night: { bg: 0x070b0e, hemi: 0.22, sun: 0.14, floor: 0x131b20, g1: 0x2b3b45, g2: 0x1c2830 },
+  white: { bg: 0xffffff, hemi: 0.85, sun: 0.72, floor: 0xffffff, g1: 0xbcc6cc, g2: 0xe2e7ea }
+};
+function setTheme(name) {
+  const th = THEMES[name];
+  hemi.intensity = th.hemi;
+  sun.intensity = th.sun;
+  scene.background.setHex(th.bg);
+  scene.fog.color.setHex(th.bg);
+  fl.material.color.setHex(th.floor);
+  scene.remove(grid);
+  grid.geometry.dispose();
+  grid.material.dispose();
+  grid = new THREE.GridHelper(48, 48, th.g1, th.g2);
+  grid.position.y = 0.01;
+  scene.add(grid);
+  document.documentElement.classList.toggle('light', name === 'white');
+  [['bNight', 'night'], ['bWhite', 'white']].forEach(([id, n]) => {
+    const b = $(id), isOn = name === n;
+    b.classList.toggle('on', isOn);
+    b.setAttribute('aria-pressed', String(isOn));
+  });
+}
+tog('bNight', on => setTheme(on ? 'night' : 'dark'));
+tog('bWhite', on => setTheme(on ? 'white' : 'dark'));
+
+tog('bN', on => {
+  badgesOn = on;
+  badges.forEach(b => b.e.style.display = on ? 'flex' : 'none');
+});
+
+tog('bP', on => setLegendOpen(on));
+tog('bR', on => { controls.autoRotate = on; controls.autoRotateSpeed = 1.2; });
+$('bFeed').onclick = triggerFeed;
+
+// Keyboard Shortcuts
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  const k = e.key.toLowerCase();
+  if (k === '1') view('q');
+  else if (k === '2') view('f');
+  else if (k === '3') view('s');
+  else if (k === '4') view('t');
+  else if (k === 'c') $('bCtrl').click();
+  else if (k === 'l') $('bL').click();
+  else if (k === 'x') $('bX').click();
+  else if (k === 'f') $('bF').click();
+  else if (k === ' ') { e.preventDefault(); triggerFeed(); }
+  else if (k === 'n') $('bN').click();
+  else if (k === 'w') $('bWhite').click();
+  else if (k === 'p') $('bP').click();
+  else if (k === 'r') $('bR').click();
+  else if (k === 'escape') selectPart(-1);
+});
+
+// Animation Loop
+const tmp = new THREE.Vector3(), clock = new THREE.Clock();
+let oledAccum = 0;
+
+function formatMMSS(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  // Smooth camera transition
+  if (camGoalPos && camGoalTarget) {
+    const alpha = 1 - Math.exp(-dt * 6.5);
+    camera.position.lerp(camGoalPos, alpha);
+    controls.target.lerp(camGoalTarget, alpha);
+    if (camera.position.distanceTo(camGoalPos) < 0.04 && controls.target.distanceTo(camGoalTarget) < 0.04) {
+      camGoalPos = null;
+      camGoalTarget = null;
+    }
+  }
+
+  // Pump Duty-Cycle Timer Logic
+  if (!ctrlState.masterPumpOn) {
+    $('vCyclePhase').textContent = 'Manual standby';
+    $('vCountdown').textContent = '--:--';
+    $('cycleBar').style.width = '0%';
+  } else if (ctrlState.offMin === 0) {
+    $('vCyclePhase').textContent = 'Continuous duty';
+    $('vCountdown').textContent = '24/7';
+    $('cycleBar').style.width = '100%';
+    $('cycleBar').classList.remove('paused');
+  } else {
+    ctrlState.phaseElapsed += dt * ctrlState.simSpeed;
+    const durSec = (ctrlState.phase === 'ON' ? ctrlState.onMin : ctrlState.offMin) * 60;
+    if (ctrlState.phaseElapsed >= durSec) {
+      ctrlState.phaseElapsed -= durSec;
+      ctrlState.phase = ctrlState.phase === 'ON' ? 'OFF' : 'ON';
+      syncControllerUI();
+    }
+    const remSec = durSec - ctrlState.phaseElapsed;
+    const pct = Math.max(0, Math.min(100, (remSec / durSec) * 100));
+    $('vCyclePhase').textContent = ctrlState.phase === 'ON' ? 'ON phase active' : 'OFF drain pause';
+    $('vCountdown').textContent = formatMMSS(remSec);
+    $('cycleBar').style.width = pct.toFixed(1) + '%';
+    $('cycleBar').classList.toggle('paused', ctrlState.phase === 'OFF');
+  }
+
+  // Scheduled Auto-Feeder Timer
+  ctrlState.feedElapsed += dt * ctrlState.simSpeed;
+  if (ctrlState.feedElapsed >= ctrlState.feedIntervalH * 3600) {
+    triggerFeed();
+  }
+
+  // Periodic OLED bar refresh
+  oledAccum += dt;
+  if (oledAccum >= 0.25) {
+    oledAccum = 0;
+    updateOLED();
+  }
+
+  // Feed LED pulse
+  if (ctrlState.feedPulse > 0) {
+    ctrlState.feedPulse -= dt;
+    statusLeds[2].material.emissive.setHex(Math.sin(t * 18) > 0 ? 0xf2c14e : 0x0f8a48);
+    if (ctrlState.feedPulse <= 0) {
+      ctrlState.feedPulse = 0;
+      statusLeds[2].material.emissive.setHex(0x0f8a48);
+    }
+  }
+
+  // Update floating pellets
+  let activePelletCount = 0;
+  for (let i = 0; i < NP; i++) {
+    const p = pellets[i];
+    if (!p.active) { ppos.set([0, -50, 0], i * 3); continue; }
+    if (p.delay > 0) { p.delay -= dt; ppos.set([0, -50, 0], i * 3); continue; }
+    activePelletCount++;
+    if (p.y > 10.31) {
+      p.vy += 9.8 * dt;
+      p.y = Math.max(10.31, p.y - p.vy * dt);
+    } else {
+      p.x += Math.sin(t * 1.7 + i) * 0.04 * dt;
+      p.z += Math.cos(t * 1.4 + i) * 0.04 * dt;
+      p.y = 10.31 + Math.sin(t * 4 + i) * 0.012;
+      p.life -= dt;
+      if (p.life <= 0) p.active = false;
+    }
+    ppos.set([p.x, p.y, p.z], i * 3);
+  }
+  pg2.attributes.position.needsUpdate = true;
+
+  const pumpActive = isPumpActive();
+  const flowFactor = ctrlState.flowRate / 300;
+
+  // Water surface ripples scaled by flow rate
+  const sp = surfGeo.attributes.position;
+  for (let i = 0; i < sp.count; i++) {
+    const vx = sp.getX(i), vz = sp.getZ(i);
+    let dy = Math.sin(vx * 1.6 + t * 2.2) * 0.012 + Math.cos(vz * 2.1 + t * 1.8) * 0.01;
+    if (pumpActive) {
+      const distDrain = Math.hypot(vx - 3.8, vz + 0.6);
+      dy += Math.sin(distDrain * 7 - t * (7 + flowFactor * 3)) * (0.022 * flowFactor) * Math.exp(-distDrain * 0.75);
+    }
+    sp.setY(i, surfBaseY[i] + dy);
+  }
+  sp.needsUpdate = true;
+
+  // Fish swimming + feeding attraction
+  fish.forEach((f, idx) => {
+    const a = t * f.w + f.ph;
+    let tx = f.A * Math.sin(a);
+    let tz = f.Bz * Math.cos(a);
+    let ty = f.baseY + 0.18 * Math.sin(a * 2);
+
+    const targetBias = (activePelletCount > 0 && idx < 3) ? 0.68 : 0;
+    f.feedBias += (targetBias - f.feedBias) * Math.min(1, dt * 2.2);
+    if (f.feedBias > 0.01) {
+      const orbitA = t * 1.5 + idx * 2.1;
+      const fx = 2.2 + Math.cos(orbitA) * 0.65;
+      const fz = 1.25 + Math.sin(orbitA) * 0.45;
+      const fy = 9.92 + Math.sin(t * 5 + idx) * 0.08;
+      tx = THREE.MathUtils.lerp(tx, fx, f.feedBias);
+      tz = THREE.MathUtils.lerp(tz, fz, f.feedBias);
+      ty = THREE.MathUtils.lerp(ty, fy, f.feedBias);
+    }
+
+    const dx = tx - f.g.position.x;
+    const dz = tz - f.g.position.z;
+    f.g.position.set(tx, ty, tz);
+    if (dx * dx + dz * dz > 1e-7) {
+      f.g.rotation.y = Math.atan2(-dz, dx) + Math.sin(t * 7 + f.ph) * 0.06;
+    }
+    f.tail.rotation.y = Math.sin(t * (7 + f.feedBias * 4) + f.ph) * 0.55;
+    f.fl.forEach((p, j) => {
+      p.rotation.x = (j ? -1 : 1) * (0.45 + 0.3 * Math.sin(t * 5 + f.ph));
+    });
+  });
+
+  // Pipe flow & return splash scaled by flowRate
+  if (pumpActive) {
+    const speed = 0.048 * flowFactor;
+    for (let i = 0; i < N; i++) {
+      fs[i] = (fs[i] + dt * speed) % 1;
+      onPath(fs[i], tmp);
+      fpos.set([tmp.x, tmp.y, tmp.z], i * 3);
+    }
+    fg.attributes.position.needsUpdate = true;
+
+    const splashSpeed = 1.5 + flowFactor * 0.6;
+    const splashHeight = 0.16 + flowFactor * 0.11;
+    const splashSpread = 0.8 + flowFactor * 0.6;
+    for (let i = 0; i < NS; i++) {
+      const s = ss[i];
+      s.t = (s.t + dt * splashSpeed) % 1;
+      const rad = s.r * (0.3 + s.t * splashSpread);
+      const arcY = 10.31 + Math.sin(s.t * Math.PI) * splashHeight;
+      spos.set([3.8 + Math.cos(s.a + t * 2) * rad, arcY, -0.6 + Math.sin(s.a + t * 2) * rad], i * 3);
+    }
+    sg.attributes.position.needsUpdate = true;
+  }
+
+  // Rising air-stone bubbles
+  for (let i = 0; i < NB; i++) {
+    const b = bs[i];
+    b.t = (b.t + dt * 0.28 * b.s) % 1;
+    bpos.set([3 + Math.sin(t * 3 + b.p) * 0.09, 8.1 + b.t * 2.2, -1.6 + Math.cos(t * 2.4 + b.p) * 0.09], i * 3);
+  }
+  bg.attributes.position.needsUpdate = true;
+
+  if (selBox.visible && selectedPart >= 0) selBox.update();
+
+  controls.update();
+  renderer.render(scene, camera);
+
+  // Project 3D callout badges
+  if (badgesOn) {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    badges.forEach(b => {
+      tmp.copy(b.v).project(camera);
+      b.e.style.left = ((tmp.x * 0.5 + 0.5) * w) + 'px';
+      b.e.style.top = ((-tmp.y * 0.5 + 0.5) * h) + 'px';
+      b.e.style.visibility = tmp.z < 1 ? 'visible' : 'hidden';
+    });
+  }
+
+  requestAnimationFrame(frame);
+}
+frame();
+})();
+</script>
+</body>
+</html>
